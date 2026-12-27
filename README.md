@@ -207,7 +207,7 @@ A direction points the way you drag the brush, or the way you draw a line. Swirl
 - **Whole Model > Flip Direction** turns everything round, or only the selected pieces.
 - **Flip** turns a single vector line.
 
-If you comb against what is already there, a seam shows where the two meet. Comb across it to close it.
+If you comb against what is already there, a seam shows where the two meet. Comb across it to close it. This matters most for Unreal, see [Strokes that turn sideways](#strokes-that-turn-sideways).
 
 ## Bake and export
 
@@ -218,7 +218,7 @@ The painted look and the nodes exist only in Blender. To take the look elsewhere
 3. A copy named `NAME_baked` appears beside your model, with the texture on it.
 4. Press **Save Texture** to write a PNG file.
 
-**Export FBX** and **Export glb** save your model with its directions. The files keep the angle of a direction, but not which end is the front. If the panel says that the object is turned or stretched, press **Apply and Keep Strokes** first.
+**Export FBX** and **Export glb** save your model with its directions. The files keep every direction, and which way it points. If the panel says that the object is turned or stretched, press **Apply and Keep Strokes** first.
 
 ## Unreal Engine
 
@@ -272,7 +272,7 @@ Size 1 suits a model of about one meter. Use larger values for larger models.
 float3 n = normalize(N * float3(1, -1, 1));
 float3 u = abs(n.z) > 0.95 ? float3(1, 0, 0) - n * n.x : float3(-n.y, n.x, 0);
 u = normalize(u);
-float angle = radians(Alpha * 180 - 45);
+float angle = radians(Alpha * 360 - 45);
 float3 d = cos(angle) * u + sin(angle) * cross(n, u);
 d *= float3(1, -1, 1);
 B = d.xxy * d.yzz;
@@ -354,7 +354,43 @@ return saturate(Color * tone * (1 + float3(.05, .01, -.05) * (large.y + .5 * fin
 
 </details>
 
-In Unreal a direction has no front or back. To use the directions for something else, replace everything after the line `S.way(p, n, A, B, a, bend);` with `return a;`. Then lead the result through **TransformVector**, from Local Space to World Space. For the **Tangent** input of an anisotropic metal, choose Tangent Space instead.
+### Flowing materials
+
+Brush strokes look the same from both ends. Things that move, such as flowing water, also need to know which way a direction points. These nodes give you an arrow:
+
+1. Add **Vertex Color**, **Pre-Skinned Local Normal**, and a **Custom** node named Flow with output type Float 3 and the inputs `N` and `Alpha`. Paste the code below.
+2. Connect the normal to `N` and the alpha of the vertex color to `Alpha`.
+3. Lead the output through a **Vertex Interpolator**, then through **TransformVector**, from Local Space to World Space, and **Normalize**.
+
+<details>
+<summary><b>Code for Flow</b></summary>
+
+```hlsl
+float3 n = normalize(N * float3(1, -1, 1));
+float3 u = abs(n.z) > 0.95 ? float3(1, 0, 0) - n * n.x : float3(-n.y, n.x, 0);
+u = normalize(u);
+float angle = radians(Alpha * 360 - 45);
+float3 d = cos(angle) * u + sin(angle) * cross(n, u);
+return d * float3(1, -1, 1);
+```
+
+</details>
+
+Use the arrow to move a texture along the surface, for example.
+
+### Strokes that turn sideways
+
+Up close all is well, but from further away patches of strokes lie across? Then neighboring directions point opposite ways there. Unreal simplifies models by itself, with Nanite or levels of detail, and mixes them up.
+
+1. In Blender, switch on **Display > Arrows** and look for places where the arrows point against each other.
+2. Comb over them in one direction.
+3. Export and import the model again.
+
+If it must be exact, turn Nanite off for that model.
+
+### Brushed metal
+
+Here the front does not matter. In the material with the strokes, replace everything after the line `S.way(p, n, A, B, a, bend);` with `return a;`. Then lead the result through **TransformVector**, from Local Space to World Space. For the **Tangent** input of an anisotropic metal, choose Tangent Space instead.
 
 ## If something looks wrong
 
@@ -366,6 +402,8 @@ In Unreal a direction has no front or back. To use the directions for something 
 | The lines do not fit the shape | Apply the modifiers of the model first |
 | Right-click does not open Blender's menu | It selects pieces here. Leave with Esc and the menu is back |
 | The painted colors are too pale | With **Vertex Colors** as base, switch on **Colors Look Pale** |
+| An imported model has directions, but they all run wrong | It was exported with Flowlines 1.11 or older. Select it, leave Flowlines, and choose **Object > Convert > Older Flowlines Directions** |
+| In Unreal patches of strokes lie across | See [Strokes that turn sideways](#strokes-that-turn-sideways) |
 | In Unreal all strokes run the same way | The vertex colors were not imported. Import again with **Replace** |
 
 ## License
