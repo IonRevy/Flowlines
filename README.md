@@ -1,11 +1,12 @@
 # Flowlines
 
-Flowlines is a Blender add-on that paints directions onto a mesh. You set them with a brush, or with lines you can change later. Use them for brush strokes, wood grain, brushed metal, fabric, or anything else that runs one way along a surface.
+Flowlines is a Blender add-on that paints directions onto a mesh. You set them with a brush, or with lines you can change later. Use them for scales, brush strokes, wood grain, brushed metal, fabric, or anything else that runs one way along a surface.
 
 - Paint directions with brushes, or draw vector lines that stay editable
 - Work out directions from the shape with one button
 - Show the model in painted brush strokes, and bake them into a texture
 - Use the directions in your own Blender materials with a ready node
+- Use them in Geometry Nodes to scatter or turn things along the surface
 - Take them to Unreal Engine
 
 Made by Christopher Ionescu. Needs Blender 5.0 or later.
@@ -16,7 +17,7 @@ Made by Christopher Ionescu. Needs Blender 5.0 or later.
 
 ## Contents
 
-[Install](#install) · [First steps](#first-steps) · [Mouse and keys](#mouse-and-keys) · [Brushes](#brushes) · [Vector lines](#vector-lines) · [Pieces and layers](#pieces-and-layers) · [Symmetry](#symmetry) · [Large triangles](#large-triangles) · [Painted look](#painted-look) · [Your own materials](#your-own-materials) · [Bake and export](#bake-and-export) · [Unreal Engine](#unreal-engine) · [If something looks wrong](#if-something-looks-wrong) · [License](#license)
+[Install](#install) · [First steps](#first-steps) · [Mouse and keys](#mouse-and-keys) · [Brushes](#brushes) · [Vector lines](#vector-lines) · [Pieces and layers](#pieces-and-layers) · [Symmetry](#symmetry) · [Large triangles](#large-triangles) · [Painted look](#painted-look) · [Your own materials](#your-own-materials) · [Geometry Nodes](#geometry-nodes) · [Bake and export](#bake-and-export) · [Unreal Engine](#unreal-engine) · [If something looks wrong](#if-something-looks-wrong) · [License](#license)
 
 ## Install
 
@@ -165,18 +166,59 @@ The node **Flowlines Direction** gives the painted directions to any Blender mat
 
 For brushed metal, connect **Direction** to **Tangent** of the Principled BSDF. Set **Metallic** to 1, raise **Anisotropic**, and render with Cycles.
 
-A direction has no front or back, like grain in wood. It cannot say which way water or wind flows.
+## Geometry Nodes
+
+The node **Flowlines** gives the painted directions to Geometry Nodes. Use it to scatter, turn or bend things along them: scales, shingles, feathers, grass, planks. They follow while you paint.
+
+<img src="images/scales.jpg" alt="A ball covered in teal scales. In the middle a band of scales has been combed to the side." width="800">
+
+*Scales on a ball. The brush has combed a band to the side, and the scales turn with it.*
+
+To scatter an object along the directions:
+
+1. Paint your model with Flowlines. Give it a **Geometry Nodes** modifier and press **New**.
+2. Add **Distribute Points on Faces**, **Instance on Points**, and **Flowlines** from the end of the **Add** menu.
+3. Connect them:
+
+   | From | To |
+   |---|---|
+   | Group Input, **Geometry** | Distribute Points on Faces, **Mesh** |
+   | Distribute Points on Faces, **Points** | Instance on Points, **Points** |
+   | Distribute Points on Faces, **Normal** | Flowlines, **Normal** |
+   | Flowlines, **Rotation** | Instance on Points, **Rotation** |
+   | Instance on Points, **Instances** | Group Output, **Geometry** |
+
+4. Drag your object from the Outliner into the editor and connect its **Geometry** to **Instance**.
+
+Model the object flat, seen from above: its Y axis follows the direction, and its Z axis stands out of the surface. To see the model under it as well, add **Join Geometry** before the output.
+
+| Output | |
+|---|---|
+| **Direction** | The direction as a vector, length 1, in the model's own space |
+| **Rotation** | Ready for **Instance on Points** |
+
+On scattered points, always connect **Normal**. Everywhere else you can leave it empty.
+
+### Which way it points
+
+A direction points the way you drag the brush, or the way you draw a line. Swirl runs round, Fan runs outward. What you have not combed points down the slope.
+
+- **Display > Arrows** shows it.
+- **Whole Model > Flip Direction** turns everything round, or only the selected pieces.
+- **Flip** turns a single vector line.
+
+If you comb against what is already there, a seam shows where the two meet. Comb across it to close it.
 
 ## Bake and export
 
-The painted look and the node exist only in Blender. To take the look elsewhere, bake it:
+The painted look and the nodes exist only in Blender. To take the look elsewhere, bake it:
 
 1. Turn the sun lamp the way you want it. Light and shadow become part of the texture.
 2. Press **Bake Texture** and choose a size. 2048 suits most models. It can take many minutes without a graphics card.
 3. A copy named `NAME_baked` appears beside your model, with the texture on it.
 4. Press **Save Texture** to write a PNG file.
 
-**Export FBX** and **Export glb** save your model with its directions. If the panel says that the object is turned or stretched, press **Apply and Keep Strokes** first.
+**Export FBX** and **Export glb** save your model with its directions. The files keep the angle of a direction, but not which end is the front. If the panel says that the object is turned or stretched, press **Apply and Keep Strokes** first.
 
 ## Unreal Engine
 
@@ -312,7 +354,7 @@ return saturate(Color * tone * (1 + float3(.05, .01, -.05) * (large.y + .5 * fin
 
 </details>
 
-To use the directions for something else, replace everything after the line `S.way(p, n, A, B, a, bend);` with `return a;`. Then lead the result through **TransformVector**, from Local Space to World Space. For the **Tangent** input of an anisotropic metal, choose Tangent Space instead.
+In Unreal a direction has no front or back. To use the directions for something else, replace everything after the line `S.way(p, n, A, B, a, bend);` with `return a;`. Then lead the result through **TransformVector**, from Local Space to World Space. For the **Tangent** input of an anisotropic metal, choose Tangent Space instead.
 
 ## If something looks wrong
 
