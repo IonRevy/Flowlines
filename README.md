@@ -218,7 +218,7 @@ The painted look and the nodes exist only in Blender. To take the look elsewhere
 3. A copy named `NAME_baked` appears beside your model, with the texture on it.
 4. Press **Save Texture** to write a PNG file.
 
-**Export FBX** and **Export glb** save your model with its directions. The files keep every direction, and which way it points. If the panel says that the object is turned or stretched, press **Apply and Keep Strokes** first.
+**Export FBX** and **Export glb** save your model with its directions. The files keep every direction, and which way it points. A glb is the most exact. If your model has several levels of detail, choose FBX: Unreal then makes one mesh of them. If the panel says that the object is turned or stretched, press **Apply and Keep Strokes** first.
 
 ## Unreal Engine
 
@@ -378,6 +378,42 @@ return d * float3(1, -1, 1);
 
 Use the arrow to move a texture along the surface, for example.
 
+### Large strokes: the Flowlines plugin for Unreal
+
+You do not need this plugin. Everything above works without it. But Unreal rounds vertex colors, so each direction can be off by up to .7 degrees. At normal sizes you never see it. Very large strokes can look slightly kinked. The plugin moves the directions into a UV channel, where they stay exact.
+
+It comes with Flowlines as a second zip file, and is made for Unreal Engine 5.9 on Windows.
+
+1. Close Unreal. Unzip the Unreal plugin into the folder `Plugins` of your project. Make that folder if it is not there.
+2. In Blender, press **Export glb** in the Flowlines panel. A glb holds the exact directions.
+3. Import the glb into Unreal with **Vertex Color Import Option** set to **Replace**. The plugin moves the directions by itself. The Output Log says which UV channel it used, most often 1.
+4. In the material, add a **Texture Coordinate** node and set its **Coordinate Index** to that channel. Connect it to Read in place of the alpha of **Vertex Color**.
+5. In the Custom node Read, rename the input `Alpha` to `Arrow` and use the code below.
+
+Good to know:
+
+- The directions leave the alpha of the vertex colors. The color of your model and the UVs it already has stay. When you import the model again, the plugin does the same again.
+- Materials that read the alpha no longer work on such a model. Use the code below.
+- For an FBX, right-click the mesh in the Content Browser and choose **Move Flowlines Directions to UVs**. An FBX holds rounded directions, and the plugin smooths them.
+- To keep the directions in the alpha, turn off **Project Settings > Plugins > Flowlines > Write On Import**. Other files are never changed on import.
+
+<details>
+<summary><b>Code for Read with the plugin</b></summary>
+
+```hlsl
+float3 n = normalize(N * float3(1, -1, 1));
+float3 u = abs(n.z) > 0.95 ? float3(1, 0, 0) - n * n.x : float3(-n.y, n.x, 0);
+u = normalize(u);
+float3 d = Arrow.x * u + Arrow.y * cross(n, u);
+d *= float3(1, -1, 1);
+B = d.xxy * d.yzz;
+return d * d;
+```
+
+</details>
+
+For the Flow node, leave out the line that starts with `B =` and end with `return d;`.
+
 ### Strokes that turn sideways
 
 Up close all is well, but from further away patches of strokes lie across? Then neighboring directions point opposite ways there. Unreal simplifies models by itself, with Nanite or levels of detail, and mixes them up.
@@ -404,12 +440,13 @@ Here the front does not matter. In the material with the strokes, replace everyt
 | The painted colors are too pale | With **Vertex Colors** as base, switch on **Colors Look Pale** |
 | An imported model has directions, but they all run wrong | It was exported with Flowlines 1.11 or older. Select it, leave Flowlines, and choose **Object > Convert > Older Flowlines Directions** |
 | In Unreal patches of strokes lie across | See [Strokes that turn sideways](#strokes-that-turn-sideways) |
+| In Unreal very large strokes look kinked | See [Large strokes](#large-strokes-the-flowlines-plugin-for-unreal) |
 | In Unreal all strokes run the same way | The vertex colors were not imported. Import again with **Replace** |
 
 ## License
 
 Copyright © 2026 Christopher Ionescu.
 
-Flowlines is under the GNU General Public License, version 3 or later. The text is in the zip. Models, textures and exports you make with it are yours, also to sell. You may use the code on this page in any project, also in closed ones.
+Flowlines for Blender is under the GNU General Public License, version 3 or later. The plugin for Unreal is under the MIT License. The texts are in the zips. Models, textures and exports you make with it are yours, also to sell. You may use the code on this page in any project, also in closed ones.
 
 Flowlines does not use the internet. The button in its settings only opens this page in your browser.
